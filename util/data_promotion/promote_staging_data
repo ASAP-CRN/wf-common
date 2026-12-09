@@ -137,8 +137,6 @@ def main(args):
 				# Data integrity tests
 				logging.info(f"Running data integrity tests on [{bucket_name}]")
 				blob_names, gs_files, sample_list_loc = list_gs_files(bucket, args.release_version, args.workflow_name)
-				# Gate on MANIFEST.tsv rather than sample_list.tsv: some workflows (e.g. spatial_visium
-				# deconvolution_analysis) do not emit a sample list, but every workflow writes a MANIFEST.
 				manifest_loc = [name for name in blob_names if name.endswith("MANIFEST.tsv")]
 				if manifest_loc:
 					previous_curated_outputs_exist = True
