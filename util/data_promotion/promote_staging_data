@@ -46,22 +46,30 @@ logging.basicConfig(
 
 tmp_file = "tmp.txt"
 
+# Sync staging (UAT) to production, excluding the workflow_name directory.
 # This will also upload the past data promotion reports and combined MANIFEST.tsv's in workflow_name/release/release_version/workflow_metadata folder
-def gsync_del(source_path, destination_path, workflow_name, dry_run):
+#
+# delete=True passes --delete-unmatched-destination-objects. Only use it on paths that are
+# fully owned by UAT -> PROD promotion (i.e. the workflow directory). The bucket root also holds
+# content promoted directly raw -> curated by promote_raw_data (urgent releases: metadata/release/<version>,
+# file_metadata, artifacts, spatial) that never exists in UAT, and deleting unmatched objects there
+# would remove it from production.
+def gsync_staging(source_path, destination_path, workflow_name, dry_run, delete=False):
 	exclude_regex = rf"({workflow_name})(/.*)?$"
 	command = [
 		"gcloud",
 		"storage",
 		"rsync",
-		"--delete-unmatched-destination-objects",
 		"-r",
 		"-x",
 		exclude_regex,
 		source_path,
 		destination_path
 	]
+	if delete:
+		command.insert(3, "--delete-unmatched-destination-objects")
 	if dry_run:
-		command.insert(4, "--dry-run")
+		command.insert(3, "--dry-run")
 	result = subprocess.run(command, check=True, capture_output=True, text=True)
 	logging.info(result.stdout)
 	logging.error(result.stderr)
@@ -238,8 +246,10 @@ def main(args):
 			logging.info(f"Promoting [{dataset_id}] data to production")
 			logging.info(f"\tStaging bucket:\t\t[{staging_uat_bucket}]")
 			logging.info(f"\tProduction bucket:\t[{production_bucket}]")
-			gsync_del(f"{staging_uat_bucket}/{args.workflow_name}", f"{production_bucket}/{args.workflow_name}", args.workflow_name, dry_run)
-			gsync_del(staging_uat_bucket, production_bucket, args.workflow_name, dry_run)
+			# Workflow directory is fully owned by UAT -> PROD promotion; delete stale objects in PROD
+			gsync_staging(f"{staging_uat_bucket}/{args.workflow_name}", f"{production_bucket}/{args.workflow_name}", args.workflow_name, dry_run, delete=True)
+			# Bucket root: copy only, never delete (PROD holds raw -> curated content not present in UAT)
+			gsync_staging(staging_uat_bucket, production_bucket, args.workflow_name, dry_run, delete=False)
 
 			if dry_run:
 				logging.info(f"Would copy {uat_workflow_metadata_path} to {production_workflow_metadata_path}")
@@ -278,6 +288,7 @@ if __name__ == "__main__":
 			'spatial_visium',
 			'spatial_geomx',
 			'pmdbs_sc_multiome',
+			'pmdbs_split_pipe',
 		],
 		type=str,
 		required=False,
