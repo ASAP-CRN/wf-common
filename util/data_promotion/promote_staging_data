@@ -137,9 +137,10 @@ def main(args):
 				# Data integrity tests
 				logging.info(f"Running data integrity tests on [{bucket_name}]")
 				blob_names, gs_files, sample_list_loc = list_gs_files(bucket, args.release_version, args.workflow_name)
-				if len(sample_list_loc) > 0:
+				manifest_loc = [name for name in blob_names if name.endswith("MANIFEST.tsv")]
+				if manifest_loc:
 					previous_curated_outputs_exist = True
-					logging.info("Previous curated outputs exist")
+					logging.info(f"Found {len(manifest_loc)} MANIFEST.tsv under [{args.workflow_name}/release/{args.release_version}] in [{bucket_name}]")
 					combined_manifest_df = read_manifest_files(bucket, args.release_version, args.workflow_name)
 					md5_hashes = md5_check(bucket, args.release_version, args.workflow_name)
 					file_results[env] = {
@@ -151,10 +152,17 @@ def main(args):
 					}
 				else:
 					previous_curated_outputs_exist = False
-					logging.info("Previous curated outputs do not exist")
+					logging.info(f"No MANIFEST.tsv under [{args.workflow_name}/release/{args.release_version}] in [{bucket_name}]")
 			else:
 				previous_curated_outputs_exist = False
-				logging.info("Previous curated outputs do not exist")
+				logging.info(f"No [{args.workflow_name}] directory in [{bucket_name}]")
+
+		if "uat" not in file_results:
+			logging.error(
+				f"No [{args.workflow_name}/release/{args.release_version}] outputs with a MANIFEST.tsv found in "
+				f"[asap-uat-{dataset_id}]; data cannot be promoted for [{dataset_id}]; exiting"
+			)
+			sys.exit(1)
 
 		bucket = client.get_bucket(f"asap-uat-{dataset_id}")
 		not_empty_test_results = non_empty_check(bucket, args.release_version, args.workflow_name, GREEN_CHECKMARK, RED_X)

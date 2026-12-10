@@ -12,6 +12,14 @@ def get_combined_manifest_loc(path):
 	return file_loc.strip()
 
 
+def format_sample_list_loc(locs):
+	# Not every workflow emits a sample_list.tsv, and a release folder may hold several
+	# sub-workflows (e.g. spatial_visium preprocessing / cohort_analysis / deconvolution_analysis).
+	if not locs:
+		return "N/A"
+	return ", ".join(f"`{loc}`" for loc in locs)
+
+
 def generate_markdown_report(
 	timestamp,
 	staging,
@@ -50,7 +58,7 @@ def generate_markdown_report(
 	).sort_values("parsed_version", ascending=False)
 	latest_row = valid.iloc[0]
 	latest_workflow_version = latest_row["workflow_version"]
-	staging_sample_loc = f"`{file_info[staging]["sample_list_loc"][0]}`"
+	staging_sample_loc = format_sample_list_loc(file_info[staging]["sample_list_loc"])
 
 	if "curated" in file_info:
 		production_combined_manifest = file_info["curated"]["combined_manifest_df"]
@@ -69,7 +77,7 @@ def generate_markdown_report(
 			.apply(lambda row: f"[{row['workflow_version']}]({row['workflow_release']})", axis=1)
 		)
 		production_workflow_info = ", ".join(production_pairs)
-		production_sample_loc = f"`{file_info["curated"]["sample_list_loc"][0]}`"
+		production_sample_loc = format_sample_list_loc(file_info["curated"]["sample_list_loc"])
 
 		# Compare different envs
 		same_files, new_files, deleted_files = compare_blob_names(file_info, staging)
