@@ -55,11 +55,7 @@ SUPP_METADATA_FILES = [
 ]
 
 # Selected files in file_metadata/ generated during QC to be synced to raw bucket
-FILE_METADATA_FILES = [
-    "artifacts.csv",
-    "raw_files.csv",
-    "curated_files.csv",
-]
+FILE_METADATA_FILES = ["artifacts.csv", "curated_files.csv"]
 
 
 # ---- Bucket validation functions
